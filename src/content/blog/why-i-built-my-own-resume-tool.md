@@ -6,7 +6,7 @@ tags: ["ResumeFit", "Job search", "Germany", "Resume"]
 draft: false
 ---
 
-I should say this first: ResumeFit has not got me an interview yet. I haven't sent an application with it so far, and I'm still testing it. I'm writing this now anyway, because the reasons I built it matter more to me than any result. I'd like to come back later and report how it went, whatever the outcome.
+I should say this first: ResumeFit has not got me an interview yet. I have now sent applications with it, and I'm waiting to see whether it makes any positive difference. I'm writing this now anyway, because the reasons I built it matter more to me than any result. I'll come back later and report how it went, whatever the outcome.
 
 ## What was wrong with what I had
 
@@ -38,7 +38,7 @@ The work is real. The tool knows about 80 skills. Each one is a line in a list, 
 
 It compares words, not meaning. It can't tell someone who used Tableau for a week from someone who built a whole reporting setup in it. It doesn't rewrite anything for me either.
 
-In return, I can read every rule. I can test it and explain why it gave a result. And I know it will never add a skill that I didn't confirm myself. For now, that trade feels fair. I'll judge it properly after I've used it on real applications.
+In return, I can read every rule. I can test it and explain why it gave a result. And I know it will never add a skill that I didn't confirm myself. For now, that trade feels fair. I'll judge it properly once I see what the applications bring.
 
 ## Why English and German
 
@@ -60,4 +60,4 @@ This is also why I'm careful about what a keyword tool can do. It can help my re
 
 ResumeFit is live and free to try: [open the tool](/resumefit/). Paste a job post and a resume, and nothing leaves your browser. Please read its limits before you trust any score. It's one signal, and recruiters read resumes too.
 
-I'll write a follow-up once I've used it on real applications, with what worked and what didn't.
+I'll write a follow-up once I know how the applications went, with what worked and what didn't.
