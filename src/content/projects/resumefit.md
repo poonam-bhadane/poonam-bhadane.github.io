@@ -2,7 +2,7 @@
 title: "ResumeFit: Match Your Resume to a Job Post"
 summary: "A tool that compares a job description with your resume in English or German, shows which skills are missing, and lets you add only what you can truly claim. No AI, and your text never leaves the browser."
 status: live
-order: 5
+order: 3.5
 tags: ["JavaScript", "Keyword matching", "English and German", "Privacy by design"]
 live: "https://poonam-bhadane.github.io/resumefit/"
 directLink: true
