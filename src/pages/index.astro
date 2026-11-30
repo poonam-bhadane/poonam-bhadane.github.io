@@ -29,7 +29,7 @@ const initials = site.name.split(' ').map((w) => w[0]).join('').slice(0, 2);
         <p class="intro">{site.intro}</p>
         <div class="actions">
           <a class="btn primary" href={`${base}/#projects`}>My Projects</a>
-          {hasCv && <a class="btn" href={`${base}/${site.cvFile}`} download>Download CV</a>}
+          {hasCv && <a class="btn" href={`${base}/${site.cvFile}`} download="Poonam-Bhadane-CV.pdf">Download CV</a>}
           <a class="btn" href={`${base}/#contact`}>Contact</a>
         </div>
       </div>
@@ -70,7 +70,7 @@ const initials = site.name.split(' ').map((w) => w[0]).join('').slice(0, 2);
         {site.linkedin && <a class="btn" href={site.linkedin} rel="noopener">LinkedIn</a>}
         {site.githubUser && <a class="btn" href={`https://github.com/${site.githubUser}`} rel="noopener">GitHub</a>}
         {hasCv
-          ? <a class="btn" href={`${base}/${site.cvFile}`} download>Download CV (PDF)</a>
+          ? <a class="btn" href={`${base}/${site.cvFile}`} download="Poonam-Bhadane-CV.pdf">Download CV (PDF)</a>
           : <span class="btn disabled">CV coming soon</span>}
       </div>
     </section>
