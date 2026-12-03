@@ -1,5 +1,5 @@
 ---
-title: "Four resellers, 24,000 fake accounts: building a small fraud check for first-order discounts"
+title: "Four resellers, 24,000 Fake Accounts: Building a small Fraud Check for First-Order Discounts"
 description: "New-customer discounts attract people who open account after account to claim them again. I built a small prototype of the signup check that enterprise tools such as Ravelin offer, to understand how it works and where it stops."
 pubDate: 2026-12-02
 tags: ["Fraud detection", "Promo abuse", "AWS", "Ravelin", "Prototype"]
