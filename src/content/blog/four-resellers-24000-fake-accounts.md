@@ -1,8 +1,8 @@
 ---
 title: "Four resellers, 24,000 Fake Accounts: Building a small Fraud Check for First-Order Discounts"
-description: "New-customer discounts attract people who open account after account to claim them again. I built a small prototype of the signup check that enterprise tools such as Ravelin offer, to understand how it works and where it stops."
+description: "New-customer discounts attract people who open account after account to claim them again. I built a small prototype of the signup check that enterprise fraud-prevention tools offer, to understand how it works and where it stops."
 pubDate: 2026-12-02
-tags: ["Fraud detection", "Promo abuse", "AWS", "Ravelin", "Prototype"]
+tags: ["Fraud detection", "Promo abuse", "AWS", "Prototype"]
 draft: false
 ---
 
@@ -16,13 +16,13 @@ That is the problem I wanted to understand. I built a small prototype around it,
 
 The same pattern shows up wherever a company pays for new accounts. Online shops give a first-order discount. Ride-hailing apps give new riders a couple of free rides, and some people open several accounts to keep getting them. Each fake account costs a small amount. Thousands of them add up.
 
-I don't have reliable numbers for how common this is, so I won't make any up. What I can point to is a [survey by Ravelin](https://www.ravelin.com/blog/promotion-abuse-ecommerce), a fraud prevention company: about half of the merchants they asked said promo abuse had increased over the past year. A vendor has an interest in saying this, so I read it as a hint and not as proof. It matches what I expected, though.
+I don't have reliable numbers for how common this is, so I won't make any up. It is a known enough problem that a whole industry of fraud-prevention services exists to deal with it.
 
-Companies that take this seriously buy a service for it. Ravelin is one such service. A shop sends it events such as registrations, vouchers, orders and refunds. Ravelin answers at each point with a recommendation to allow, review or block. It links accounts that share devices, emails and payment methods, and its rules can be tested before they go live. It's built for large merchants, and as far as I can tell its pricing is by quote.
+Companies that take this seriously buy one of those services. They work in a similar way. The shop sends events such as registrations, vouchers, orders and refunds. The service answers at each point with a recommendation to allow, review or block. It links accounts that share devices, emails and payment methods, and its rules can be tested before they go live. These tools are built for large merchants, and as far as I can tell their pricing is usually by quote.
 
 ## Why I built a small version
 
-I wanted to understand the technique, not only read about it. I haven't used Ravelin, and I don't have a production fraud system I can show. So I built a small version of the same idea and made every decision myself.
+I wanted to understand the technique, not only read about it. I haven't used any of these enterprise tools, and I don't have a production fraud system I can show. So I built a small version of the same idea and made every decision myself.
 
 Two things to say plainly. All the data is synthetic: I generated the customers, the emails, the devices and the addresses. And I wrote both the data generator and the scoring rules, so the results show that the method works, not how well it would do against real resellers.
 
@@ -81,7 +81,7 @@ I'd rather list these than let a tidy dashboard suggest the work is finished.
 - A reseller who changes the email, device, IP, phone and address for every account would not be caught by these signals.
 - A reseller who spreads accounts over many addresses gets four discounts per address. In a real system, I'd flag addresses that reach the cap quickly.
 - There's no machine learning, because I have no real labelled outcomes to train on. There's also no payment signal. A card fingerprint at checkout would be the strongest extra link.
-- It sees one shop. A service like Ravelin sees patterns across many merchants, which a single shop never could.
+- It sees one shop. An enterprise service sees patterns across many merchants, which a single shop never could.
 
 ## Try it
 
