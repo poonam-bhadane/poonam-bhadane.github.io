@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marketing Performance Cockpit — synthetic-data prototype</title>
+<meta name="description" content="Interactive marketing performance cockpit: variance vs plan, driver diagnosis, review narrative and action tracking across 5 markets and 7 channels. Synthetic data.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%232563eb'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+<style>
+[hidden]{display:none!important}
+body[data-view=lead] .grid{grid-template-columns:minmax(0,1fr)}
+body[data-view=lead] .side{display:none}
+[data-v]{display:none}
+body[data-view=lead] [data-v~=lead],body[data-view=country] [data-v~=country],body[data-view=channel] [data-v~=channel]{display:block}
+body[data-view=lead] .kpis[data-v~=lead],body[data-view=country] .kpis[data-v~=country],body[data-view=channel] .kpis[data-v~=channel]{display:grid}
+.cases{max-width:1500px;margin:12px auto 0;padding:0 20px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{border:1px solid var(--border);background:var(--panel);color:var(--fg);padding:4px 11px;border-radius:999px;cursor:pointer;font:inherit;font-size:12px}
+.chip:hover{border-color:var(--accent)}.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.hint{max-width:1500px;margin:8px auto 0;padding:0 20px;color:var(--muted);font-size:13px}
+.hmwrap{overflow-x:auto;padding-bottom:4px}
+.bar{display:flex;gap:6px;align-items:center}
+.toast{position:fixed;bottom:20px;right:20px;background:#111;color:#fff;padding:8px 14px;border-radius:8px;z-index:90;display:none}
+.alog td select{font:inherit;background:var(--panel);color:var(--fg);border:1px solid var(--border);border-radius:6px;padding:2px 4px}
+.x{border:0;background:none;color:var(--muted);cursor:pointer;font:inherit}.x:hover{color:var(--bad)}
+details.d summary{cursor:pointer;color:var(--accent);font-size:12px;font-weight:600;margin-top:6px}
+details.d[open] summary{margin-bottom:2px}
+</style>
+</head>
+<body data-view="country">
+<header class="top">
+  <a class="btn" href="../../#projects">← Portfolio</a>
+  <a class="btn" href="index.html">About this project</a>
+  <h1>Marketing Performance Cockpit <small>Lumora Home · synthetic data</small></h1>
+  <span class="spacer"></span>
+  <span class="lbl">Market</span><select class="in" id="selMarket"></select>
+  <span class="lbl">Week</span>
+  <div class="bar"><button class="btn small" id="prev" title="Previous week (←)">◀</button><select class="in" id="selWeek"></select><button class="btn small" id="next" title="Next week (→)">▶</button></div>
+  <div class="bar" style="white-space:nowrap"><span class="lbl">View for</span>
+  <div class="seg" id="views"><button data-view="lead">Leadership</button><button data-view="country" class="on">Country team</button><button data-view="channel">Channel owner</button></div></div>
+  <label class="sw" title="Shows the planted events the engine was never given"><input type="checkbox" id="reveal"> Reveal answer key</label>
+</header>
+
+<div class="cases" id="cases"></div>
+<div class="hint">Every case below is a week where something moved. The cockpit has to work out why using only the data a real analyst would have. Switch on <b>Reveal answer key</b> to check it against the events I planted.</div>
+
+<div class="wrap">
+  <div id="keyBanner"></div>
+  <div class="verdict" id="verdict"></div>
+  <div class="kpis" id="kpis" data-v="lead country channel"></div>
+</div>
+
+<div class="grid">
+  <main>
+    <div class="card" id="cNet" data-v="lead country"></div>
+    <div class="card" id="cBrief" data-v="lead"></div>
+    <div class="card" id="cWf" data-v="country"></div>
+    <div class="card" id="cTrend" data-v="lead country"></div>
+    <div class="card" id="cChan" data-v="country channel"></div>
+    <div class="card" id="cHeat" data-v="lead country"></div>
+    <div class="card" id="cActions" data-v="lead country channel"></div>
+  </main>
+  <aside class="side">
+    <div class="card" id="cFlags" data-v="country channel"></div>
+    <div class="card nar" id="cNar" data-v="country"></div>
+  </aside>
+</div>
+<div class="toast" id="toast"></div>
+<script src="data.js"></script>
+<script src="eval.js"></script>
+<script>
+'use strict';
+const D=window.COCKPIT, EV=window.COCKPIT_EVAL;
+(function fix(o){for(const k in o){const v=o[k];if(typeof v==='string')o[k]=v.replace(/([+-])EUR ([\d,]+)/g,(m,sg,n)=>(sg==='-'?'−':'+')+'€'+n).replace(/EUR (\d)/g,'€$1');else if(v&&typeof v==='object')fix(v)}})(D.diagnoses);
+const WEEKS=D.meta.weeks, MARKETS=D.meta.markets;
+const NAMES={DE:'Germany',FR:'France',NL:'Netherlands',PL:'Poland',ES:'Spain'};
+const CH={paid_search:'Paid search',paid_social:'Paid social',display:'Display',affiliate:'Affiliate',email:'Email',organic_search:'Organic search',direct:'Direct'};
+const CH_ORDER=Object.keys(CH);
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- formatting ---------- */
+const sgn=n=>n>0?'+':n<0?'−':'';
+const eur=(n,signed)=>{const a=Math.abs(n);const s=a>=1e6?(a/1e6).toFixed(2)+'M':a>=1e4?Math.round(a/1e3)+'k':a>=1e3?(a/1e3).toFixed(1)+'k':String(Math.round(a));return (signed?sgn(n):(n<0?'−':''))+'€'+s};
+const pct=(x,d=1,signed=true)=>(signed?sgn(x):(x<0?'−':''))+Math.abs(x*100).toFixed(d)+'%';
+const pill=(x,d=1)=>`<span class="pill ${Math.abs(x)<0.005?'flat':x>0?'pos':'neg'}">${pct(x,d)}</span>`;
+const dateOf=iso=>new Date(iso+'T00:00:00Z');
+const fmtD=iso=>{const d=dateOf(iso);return d.getUTCDate()+' '+MON[d.getUTCMonth()]+' '+d.getUTCFullYear()};
+const fmtS=iso=>{const d=dateOf(iso);return d.getUTCDate()+' '+MON[d.getUTCMonth()]};
+const addDays=(iso,n)=>new Date(dateOf(iso).getTime()+n*864e5).toISOString().slice(0,10);
+function isoWeek(iso){const d=dateOf(iso);const day=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-day+3);const j=new Date(Date.UTC(d.getUTCFullYear(),0,4));return 1+Math.round(((d-j)/864e5-3+((j.getUTCDay()+6)%7))/7)}
+const wkLabel=iso=>'W'+isoWeek(iso)+' · '+fmtD(iso);
+
+/* ---------- per-driver knowledge: measurement and planning links ---------- */
+const META={
+ tracking:{test:'Run server-side vs tag order counts side by side for 2 weeks and add a daily alert when the capture ratio moves more than 5%.',plan:'Use backend revenue for forecasts and budget talks until fixed. Re-baseline analytics after the fix and mark the affected weeks so they do not distort trend models.',decision:'Approve the tracking fix. No budget change needed.'},
+ traffic_quality:{test:'Compare conversion and bounce by partner sub-ID over 4 weeks; run a 2-week holdout on the weakest partners.',plan:'Exclude the invalid traffic from CPA and ROAS history so the channel is not credited or blamed for it. Add a traffic-quality guardrail to the channel budget rules.',decision:'Approve pausing the affected sources and a claim for invalid-traffic credit.'},
+ investment_change:{test:'Run a matched-market budget step test (for example ±20% for 4 weeks) to measure marginal ROI of this channel.',plan:'Update the plan to the real spend, or restore the budget. Feed the measured marginal ROI into the next budget reallocation discussion.',decision:'Confirm the budget change is intended, or release the funds.'},
+ competitor_pressure:{test:'A/B test a targeted counter-offer (brand terms, loyalty segment) against holding price, measured on margin per visitor.',plan:'Flag the competitor window in the forecast as a market effect. Do not extrapolate the conversion drop into future months.',decision:'Hold budget. Decide whether a targeted counter-offer is worth the margin.'},
+ promo_hangover:{test:'Measure promo incrementality over a 4-week window against a pre-promo baseline, split by category.',plan:'Lower the promo uplift assumption in the plan if the dip repeats. Judge promos on 4-week net revenue and margin, not promo-week revenue.',decision:'None. Accept the dip and revisit the uplift assumption in planning.'},
+ organic_demand_external:{test:'Check referral and search-term reports to confirm the source; for PR, track sign-ups and repeat purchases from the cohort.',plan:'Treat as non-recurring in the baseline. Do not raise next year\'s targets or paid efficiency expectations from this week.',decision:'None for budget. Ask the team to capture the new audience.'},
+ conversion_issue_unexplained:{test:'Funnel step analysis by category and device (product page, cart, checkout) against the previous 4 weeks.',plan:'Do not forecast from these weeks until the cause is known. If stock-related, adjust revenue risk for the affected category.',decision:'Ask the country team to confirm the cause within 48 hours.'},
+ unexplained_variance:{test:'Cut the variance by category, device and customer type to localise it.',plan:'Hold the forecast unchanged until the driver is known.',decision:'Ask analytics for a deeper cut.'},
+ context_no_effect:{test:'',plan:'',decision:'None.'}
+};
+
+/* ---------- state ---------- */
+const state={market:'FR',week:'2025-02-03',view:'country',reveal:false};
+function readHash(){const p=location.hash.slice(1).split('/');if(p.length>=2&&(p[0]==='ALL'||MARKETS.includes(p[0]))&&WEEKS.includes(p[1])){state.market=p[0];state.week=p[1];if(['lead','country','channel'].includes(p[2]))state.view=p[2];state.reveal=p[3]==='key'}}
+function writeHash(){history.replaceState(null,'','#'+state.market+'/'+state.week+'/'+state.view+(state.reveal?'/key':''))}
+readHash();
+
+/* ---------- data access ---------- */
+const sevRank={high:0,medium:1,low:2,info:3};
+const real=fl=>fl.filter(f=>f.severity!=='info');
+function aggregate(w){
+  const per=MARKETS.map(m=>D.diagnoses[w][m]);const H=per.map(p=>p.headline);const S=k=>H.reduce((a,h)=>a+h[k],0);
+  const idx=WEEKS.indexOf(w);const revAt=i=>i<0?null:MARKETS.reduce((a,m)=>a+D.diagnoses[WEEKS[i]][m].headline.revenue,0);
+  const rev=S('revenue'),plan=S('plan_revenue'),prev=revAt(idx-1),py=revAt(idx-52);
+  const decomposition={traffic:0,conversion:0,aov:0};per.forEach(p=>{for(const k in decomposition)decomposition[k]+=p.decomposition[k]});
+  const chm={};per.forEach(p=>p.channels.forEach(c=>{const a=chm[c.channel]||(chm[c.channel]={channel:c.channel,spend:0,plan_spend:0,sessions:0,plan_sessions:0,o:0,po:0,revenue:0,plan_revenue:0,eff_traffic:0,eff_conv:0,eff_aov:0});
+    a.spend+=c.spend;a.plan_spend+=c.plan_spend;a.sessions+=c.sessions;a.plan_sessions+=c.plan_sessions;a.o+=c.cvr*c.sessions;a.po+=c.plan_cvr*c.plan_sessions;a.revenue+=c.revenue;a.plan_revenue+=c.plan_revenue;a.eff_traffic+=c.eff_traffic;a.eff_conv+=c.eff_conv;a.eff_aov+=c.eff_aov}));
+  const channels=CH_ORDER.map(k=>{const a=chm[k];return Object.assign(a,{cvr:a.o/a.sessions,plan_cvr:a.po/a.plan_sessions})});
+  const flags=[];MARKETS.forEach((m,i)=>per[i].flags.forEach(f=>flags.push(Object.assign({},f,{market:m}))));
+  flags.sort((a,b)=>sevRank[a.severity]-sevRank[b.severity]||Math.abs(b.impact_eur)-Math.abs(a.impact_eur));
+  const headline={revenue:rev,plan_revenue:plan,variance_pct:rev/plan-1,wow_pct:prev?rev/prev-1:null,yoy_pct:py?rev/py-1:null,net_revenue:S('net_revenue'),gross_margin:S('gross_margin'),spend:S('spend'),plan_spend:S('plan_spend'),sessions:S('sessions'),orders:S('orders'),new_customers:S('new_customers'),returning_customers:S('returning_customers'),analytics_capture:null,capture_typical:null,promo:null};
+  const r=real(flags);
+  const what='Network revenue '+eur(rev)+' is '+pct(rev/plan-1)+' vs plan ('+eur(rev-plan,true)+') across '+MARKETS.length+' markets. Traffic '+eur(decomposition.traffic,true)+', conversion '+eur(decomposition.conversion,true)+', AOV '+eur(decomposition.aov,true)+'.';
+  const why=r.length?r.map(f=>f.market+': '+f.title+'. '+f.evidence[0]):['All markets are within the normal range of plan; no driver needs attention.'];
+  const comm=r.filter(f=>f.code!=='tracking'&&f.impact_type==='revenue');const net=comm.reduce((a,f)=>a+f.impact_eur,0);
+  const implication=r.length?('Identified revenue drivers total '+eur(net,true)+' vs plan'+(r.some(f=>f.code==='tracking')?'. Tracking issues affect reporting only, not commercial performance.':'.')):'No material commercial implication.';
+  const actions=r.map(f=>({owner:f.owner,action:f.action,questions:f.questions,market:f.market}));
+  return {headline,decomposition,channels,flags,narrative:{what_changed:what,why,implication,actions}};
+}
+function sel(){return state.market==='ALL'?aggregate(state.week):D.diagnoses[state.week][state.market]}
+function series(market){return WEEKS.map(w=>{if(market==='ALL'){const o=aggregate_light(w);return o}const d=D.diagnoses[w][market];return {w,rev:d.headline.revenue,plan:d.headline.plan_revenue,flags:real(d.flags)}})}
+function aggregate_light(w){let rev=0,plan=0,fl=[];MARKETS.forEach(m=>{const d=D.diagnoses[w][m];rev+=d.headline.revenue;plan+=d.headline.plan_revenue;fl=fl.concat(real(d.flags))});return {w,rev,plan,flags:fl}}
+function status(flags){const r=real(flags);if(!r.length)return {k:'ok',t:'On plan',ic:'✓'};const c=r.filter(f=>f.code!=='tracking');if(!c.length)return {k:'warn',t:'Reporting issue, not a business issue',ic:'!'};if(c.some(f=>f.severity==='high'))return {k:'bad',t:'Needs attention',ic:'▲'};return {k:'warn',t:'Watch',ic:'!'}}
+function impactText(f){if(f.impact_type==='revenue')return eur(f.impact_eur,true)+' revenue vs plan';if(f.impact_type==='cost')return eur(f.impact_eur,true)+' wasted spend';if(f.impact_type==='reported_revenue')return eur(f.impact_eur,true)+' reported revenue vs expected';return 'no measurable impact'}
+
+/* ---------- render: KPIs, verdict ---------- */
+function renderTop(s){
+  const h=s.headline,flags=s.flags,st=status(flags);
+  const r=real(flags);const top=r[0];
+  let txt;
+  if(!top)txt='Revenue is '+pct(h.variance_pct)+' vs plan, inside the normal weekly range of about ±2.5%. No driver needs attention this week.';
+  else{
+    const tracking=r.every(f=>f.code==='tracking');
+    txt=(state.market==='ALL'&&top.market?top.market+': ':'')+top.title+'. '+top.evidence[0];
+    if(tracking)txt+=' Commercial performance is on plan ('+pct(h.variance_pct)+'), so do not act on the analytics numbers.';
+    if(r.length>1&&!tracking)txt+=' (+ '+(r.length-1)+' more '+(r.length-1===1?'driver':'drivers')+')';
+  }
+  const v=$('#verdict');v.className='verdict '+st.k;
+  v.innerHTML=`<div class="ic">${st.ic}</div><div><h3>${esc(st.t)} · ${state.market==='ALL'?'All markets':esc(NAMES[state.market])} · ${esc(wkLabel(state.week))}</h3><p>${esc(txt)}</p></div>`;
+
+  const spendRatio=h.spend/h.revenue,planRatio=h.plan_spend/h.plan_revenue;
+  const marg=h.gross_margin/h.net_revenue;const newShare=h.new_customers/(h.new_customers+h.returning_customers);
+  let cap;
+  if(state.market==='ALL'){const n=flags.filter(f=>f.code==='tracking').length;cap=`<div class="kpi ${n?'alert':''}"><div class="k">Data confidence</div><div class="v">${n?n+' of '+MARKETS.length:'OK'}</div><div class="d">${n?'markets with a tracking gap':'tracking consistent in all markets'}</div></div>`}
+  else{const bad=flags.some(f=>f.code==='tracking');cap=`<div class="kpi ${bad?'alert':''}"><div class="k">Analytics capture</div><div class="v">${pct(h.analytics_capture,0,false)}</div><div class="d">of backend orders · typical ${h.capture_typical?pct(h.capture_typical,0,false):'n/a'}${bad?' <span class="tag warn">tracking gap</span>':''}</div></div>`}
+  $('#kpis').innerHTML=`
+   <div class="kpi"><div class="k">Revenue (backend)</div><div class="v">${eur(h.revenue)}</div><div class="d">${pill(h.variance_pct)} vs plan · ${h.wow_pct==null?'':'WoW '+pill(h.wow_pct)+' '}${h.yoy_pct==null?'':'YoY '+pill(h.yoy_pct)}</div></div>
+   <div class="kpi"><div class="k">Marketing spend</div><div class="v">${eur(h.spend)}</div><div class="d"><b>${pct(spendRatio,1,false)}</b> of revenue · plan ${pct(planRatio,1,false)} · ${pct(h.spend/h.plan_spend-1)} vs plan spend</div></div>
+   <div class="kpi"><div class="k">Gross margin</div><div class="v">${eur(h.gross_margin)}</div><div class="d"><b>${pct(marg,1,false)}</b> of net revenue${h.promo?' · promo <b>'+esc(h.promo.name)+' −'+h.promo.discount_pct+'%</b>':''}</div></div>
+   <div class="kpi"><div class="k">New customers</div><div class="v">${h.new_customers.toLocaleString('en-US')}</div><div class="d"><b>${pct(newShare,0,false)}</b> of ${h.orders.toLocaleString('en-US')} orders</div></div>
+   ${cap}`;
+}
+
+/* ---------- render: waterfall ---------- */
+function waterfall(s){
+  const h=s.headline,d=s.decomposition;const plan=h.plan_revenue,act=h.revenue;
+  const steps=[{l:'Plan',v:plan,t:1},{l:'Traffic',v:d.traffic},{l:'Conversion',v:d.conversion},{l:'AOV',v:d.aov},{l:'Actual',v:act,t:1}];
+  let cum=plan;const lv=[plan];steps.slice(1,4).forEach(x=>{cum+=x.v;lv.push(cum)});lv.push(act);
+  const lo=Math.min(...lv),hi=Math.max(...lv),span=Math.max(hi-lo,plan*0.03);
+  const yMin=lo-span*0.7,yMax=hi+span*0.5;
+  const W=680,Ht=300,L=10,R=10,T=14,Bm=52;const ph=Ht-T-Bm;
+  const Y=v=>T+(yMax-v)/(yMax-yMin)*ph;const bw=84,gap=(W-L-R-5*bw)/4;
+  let g='',level=plan;
+  steps.forEach((x,i)=>{
+    const X=L+i*(bw+gap);let y1,y2,col,lab;
+    if(x.t){y1=Y(x.v);y2=Y(yMin);col='var(--accent)';lab=eur(x.v)}
+    else{const a=level,b=level+x.v;y1=Y(Math.max(a,b));y2=Y(Math.min(a,b));col=x.v>=0?'var(--pos)':'var(--neg)';lab=eur(x.v,true);level=b}
+    const hgt=Math.max(2,y2-y1);
+    g+=`<rect x="${X}" y="${y1}" width="${bw}" height="${hgt}" rx="4" fill="${col}" opacity="${x.t?.85:.9}"/>`;
+    g+=`<text x="${X+bw/2}" y="${y1-6}" text-anchor="middle" font-size="15" font-weight="750" fill="currentColor">${lab}</text>`;
+    g+=`<text x="${X+bw/2}" y="${Ht-Bm+18}" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">${x.l}</text>`;
+    const sub=x.t?(x.l==='Actual'?pct(act/plan-1)+' vs plan':'backend basis'):pct(x.v/plan,2)+' of plan';
+    g+=`<text x="${X+bw/2}" y="${Ht-Bm+34}" text-anchor="middle" font-size="11" fill="var(--muted)">${sub}</text>`;
+    if(i<4){const lvl=i===0?plan:lv[i];g+=`<line x1="${X+bw}" x2="${X+bw+gap}" y1="${Y(i===0?plan:lv[i])}" y2="${Y(i===0?plan:lv[i])}" stroke="var(--muted)" stroke-dasharray="3 3"/>`}
+  });
+  return `<h2>Why did revenue move vs plan? <span class="tag cap">Diagnose performance</span></h2>
+  <p class="sub">Revenue = sessions × conversion rate × order value. The three steps add up exactly to the gap between plan and actual.</p>
+  <svg class="chart" viewBox="0 0 ${W} ${Ht}" role="img" aria-label="Waterfall from plan to actual revenue">${g}</svg>
+  <p class="cap">Axis does not start at zero, so small variances stay visible. Traffic = more or fewer sessions. Conversion = share of sessions that buy. AOV = average order value.</p>`;
+}
+
+/* ---------- render: trend ---------- */
+function trendChart(market,idx){
+  const ser=series(market);const a=Math.max(0,idx-25),b=Math.min(ser.length-1,idx+4);const win=ser.slice(a,b+1);
+  const vv=win.map(x=>x.rev/x.plan-1);const lim=Math.max(0.06,Math.ceil(Math.max(...vv.map(Math.abs))*100/2)*2/100);
+  const W=680,Ht=240,L=46,R=10,T=14,Bm=26;const pw=W-L-R,ph=Ht-T-Bm;const cw=pw/win.length;
+  const X=i=>L+i*cw,Y=v=>T+(lim-v)/(2*lim)*ph;
+  let g='';[-lim,-lim/2,0,lim/2,lim].forEach(v=>{g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v===0?'var(--muted)':'var(--border)'}"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="10" fill="var(--muted)">${v>0?'+':v<0?'−':''}${Math.abs(v*100).toFixed(0)}%</text>`});
+  const si=idx-a;g+=`<rect x="${X(si)}" y="${T}" width="${cw}" height="${ph}" fill="var(--accent)" opacity=".13"/>`;
+  let lastM=-1;
+  win.forEach((x,i)=>{const v=vv[i];const m=dateOf(x.w).getUTCMonth();
+    if(m!==lastM&&!(i===0&&dateOf(win[1].w).getUTCMonth()!==m)){g+=`<text x="${X(i)}" y="${Ht-8}" font-size="10" fill="var(--muted)">${MON[m]}${m===0?" '"+x.w.slice(2,4):''}</text>`}lastM=m;
+    const y0=Y(0),y1=Y(Math.max(-lim,Math.min(lim,v)));
+    g+=`<rect x="${X(i)+2}" y="${Math.min(y0,y1)}" width="${Math.max(2,cw-4)}" height="${Math.max(1.5,Math.abs(y1-y0))}" rx="2" fill="${v>=0?'var(--pos)':'var(--neg)'}" opacity=".75"/>`;
+    if(x.flags.length){const sv=Math.min(...x.flags.map(f=>sevRank[f.severity]));const onlyTrack=x.flags.every(f=>f.code==='tracking');const col=onlyTrack?'var(--warn)':sv===0?'var(--bad)':sv===1?'var(--warn)':'var(--info)';g+=`<circle cx="${X(i)+cw/2}" cy="${T+8}" r="5.5" fill="${col}" stroke="var(--panel)" stroke-width="1.5"/>`}
+    g+=`<rect data-week="${x.w}" x="${X(i)}" y="${T}" width="${cw}" height="${ph}" fill="transparent" style="cursor:pointer"><title>${esc(wkLabel(x.w))}: ${eur(x.rev)} (${pct(v)} vs plan)${x.flags.length?' · '+esc(x.flags.map(f=>f.title).join('; ')):''}</title></rect>`});
+  return `<h2>Revenue vs plan by week, last 26 weeks <span class="tag cap">Integrated view</span></h2>
+  <p class="sub">${market==='ALL'?'All markets':esc(NAMES[market])}. Each bar is the weekly gap to plan. Click a week to open it. A dot at the top means the engine found a driver that week.</p>
+  <svg class="chart" viewBox="0 0 ${W} ${Ht}" role="img" aria-label="Weekly revenue variance vs plan">${g}</svg>
+  <div class="legend"><span><i style="background:var(--pos)"></i>Above plan</span><span><i style="background:var(--neg)"></i>Below plan</span><span><i style="background:var(--bad);border-radius:50%"></i>Needs attention</span><span><i style="background:var(--warn);border-radius:50%"></i>Watch / reporting issue</span></div>`;
+}
+
+/* ---------- render: channel table ---------- */
+function channelTable(s){
+  const ch=s.channels;const mx=Math.max(1,...ch.flatMap(c=>[c.eff_traffic,c.eff_conv,c.eff_aov].map(Math.abs)));
+  const flagged=new Set(real(s.flags).map(f=>f.channel).filter(Boolean));
+  const cell=v=>{const a=Math.min(1,Math.abs(v)/mx);const bg=v>=0?'34,197,94':'220,38,38';return `<td class="n" style="background:rgba(${bg},${(a*.5).toFixed(2)})">${eur(v,true)}</td>`};
+  const rel=(a,p)=>p?pct(a/p-1):'n/a';
+  const rows=ch.map(c=>{const net=c.eff_traffic+c.eff_conv+c.eff_aov;
+    return `<tr${flagged.has(c.channel)?' style="outline:2px solid var(--warn);outline-offset:-2px"':''}><td><b>${CH[c.channel]}</b></td>
+    <td class="n">${c.plan_spend?eur(c.spend)+' <span class="muted">('+rel(c.spend,c.plan_spend)+')</span>':'<span class="muted">—</span>'}</td>
+    <td class="n">${c.sessions.toLocaleString('en-US')} <span class="muted">(${rel(c.sessions,c.plan_sessions)})</span></td>
+    <td class="n">${pct(c.cvr,2,false)} <span class="muted">(${rel(c.cvr,c.plan_cvr)})</span></td>
+    <td class="n"><b>${eur(c.revenue)}</b> <span class="muted">(${rel(c.revenue,c.plan_revenue)})</span></td>
+    ${cell(c.eff_traffic)}${cell(c.eff_conv)}${cell(c.eff_aov)}<td class="n"><b class="${net>=0?'pos':'neg'}">${eur(net,true)}</b></td></tr>`}).join('');
+  return `<h2>Channel view: where did the gap come from? <span class="tag cap">Channel execution</span></h2>
+  <p class="sub">Percentages in brackets compare with plan. Effect columns show each channel's contribution to the revenue gap in €. Outlined rows are channels with a flagged driver.</p>
+  <div class="scroll"><table class="tbl"><thead><tr><th>Channel</th><th class="n">Spend</th><th class="n">Sessions</th><th class="n">Conv. rate</th><th class="n">Revenue</th><th class="n">Traffic effect</th><th class="n">Conv. effect</th><th class="n">AOV effect</th><th class="n">Net effect</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+/* ---------- render: network table & heatmap ---------- */
+function networkTable(){
+  const rows=MARKETS.map(m=>{const d=D.diagnoses[state.week][m];const h=d.headline;const st=status(d.flags);const r=real(d.flags)[0];
+    return `<tr class="click" data-market="${m}"><td><b>${m}</b> <span class="muted">${NAMES[m]}</span></td><td class="n"><b>${eur(h.revenue)}</b></td><td class="n">${pill(h.variance_pct)}</td><td class="n">${h.wow_pct==null?'':pill(h.wow_pct)}</td><td class="n">${h.yoy_pct==null?'':pill(h.yoy_pct)}</td><td><span class="tag ${st.k}">${esc(st.t)}</span></td><td>${r?esc(r.title):'<span class="muted">—</span>'}</td></tr>`}).join('');
+  return `<h2>All markets this week <span class="tag cap">Integrated view</span></h2>
+  <p class="sub">${esc(wkLabel(state.week))}. Click a market to drill down.</p>
+  <div class="scroll"><table class="tbl"><thead><tr><th>Market</th><th class="n">Revenue</th><th class="n">vs plan</th><th class="n">WoW</th><th class="n">YoY</th><th>Status</th><th>Main driver</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+const eventCells=(()=>{const s=new Set();EV.events.forEach(e=>WEEKS.forEach(w=>{if(w<=e.end&&addDays(w,6)>=e.start)s.add(w+'|'+e.market)}));return s})();
+function heatmap(){
+  const ws=WEEKS.slice(-52);
+  const col=v=>{const a=Math.min(1,Math.abs(v)/0.08)*0.8+0.06;return v<0?`rgba(220,38,38,${a.toFixed(2)})`:`rgba(22,163,74,${a.toFixed(2)})`};
+  let h=`<div class="hm" style="grid-template-columns:34px repeat(${ws.length},minmax(12px,1fr));min-width:700px"><div></div>`;
+  let lastM=-1;ws.forEach((w,i)=>{const m=dateOf(w).getUTCMonth();const skip=i===0&&dateOf(ws[1]).getUTCMonth()!==m;h+=`<div class="ml">${m!==lastM&&!skip?MON[m]:''}</div>`;lastM=m});
+  MARKETS.forEach(m=>{h+=`<div class="rowl">${m}</div>`;ws.forEach(w=>{const d=D.diagnoses[w][m];const f=real(d.flags);const cls=['c'];if(f.length)cls.push('f');if(state.reveal&&eventCells.has(w+'|'+m))cls.push('ev');if(w===state.week&&m===state.market)cls.push('sel');
+    h+=`<button class="${cls.join(' ')}" data-market="${m}" data-week="${w}" style="background:${col(d.headline.variance_pct)}" title="${m} · ${esc(wkLabel(w))}: ${pct(d.headline.variance_pct)} vs plan${f.length?' · '+esc(f.map(x=>x.title).join('; ')):''}"></button>`})});
+  h+='</div>';
+  return `<h2>Performance heatmap: last 52 weeks <span class="tag cap">Integrated view</span></h2>
+  <p class="sub">Each cell is a market-week, coloured by revenue vs plan. A black dot means the engine found a driver, so a pale cell with a dot is a problem that revenue alone would not show (for example a tracking gap).</p>
+  <div class="hmwrap">${h}</div>
+  <div class="legend"><span><i style="background:rgba(220,38,38,.8)"></i>8%+ below plan</span><span><i style="background:rgba(22,163,74,.8)"></i>8%+ above plan</span><span><i style="background:var(--soft);border:1px solid var(--border)"></i>near plan</span><span>● driver found</span>${state.reveal?'<span><i style="box-shadow:inset 0 0 0 2px var(--ann)"></i>planted event</span>':''}</div>`;
+}
+
+/* ---------- render: flags, narrative, brief ---------- */
+let currentFlags=[];
+function flagCard(f,i){
+  const m=META[f.code]||{};const label={high:'High',medium:'Medium',low:'Low',info:'Info'}[f.severity];
+  const cls=f.severity;
+  const tone=f.severity==='high'?'bad':f.severity==='medium'?'warn':f.severity==='low'?'info':'cap';
+  return `<div class="flag ${cls}">
+   <div class="meta"><span class="tag ${tone}">${label}</span><span class="tag cap">${esc(f.category)}</span><span class="tag cap">confidence: ${esc(f.confidence)}</span>${f.market?`<span class="tag info">${f.market}</span>`:''}</div>
+   <h3>${esc(f.title)}</h3>
+   ${f.severity!=='info'?`<div class="impact ${f.impact_eur<0&&f.impact_type!=='reported_revenue'?'neg':''}">${impactText(f)}</div>`:''}
+   <h4>Evidence</h4><ul>${f.evidence.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>
+   <div class="box"><b>Do next</b> <span class="muted">· owner: ${esc(f.owner)}</span><br>${esc(f.action)}</div>
+   ${f.questions&&f.questions.length?`<details class="d"><summary>Follow-up questions for the team</summary><ul>${f.questions.map(q=>`<li>${esc(q)}</li>`).join('')}</ul></details>`:''}
+   ${m.test?`<details class="d"><summary>Analysis or test to settle it <span class="tag ann">measurement</span></summary><p>${esc(m.test)}</p></details>`:''}
+   ${m.plan?`<details class="d"><summary>What it means for forecast and budget <span class="tag ann">planning</span></summary><p>${esc(m.plan)}</p></details>`:''}
+   ${f.severity!=='info'?`<p style="margin-top:8px"><button class="btn small" data-log="${i}">+ Add to action log</button></p>`:''}
+  </div>`;
+}
+function renderFlags(s){
+  let fl=s.flags;let note='';
+  if(state.view==='channel'){const keep=fl.filter(f=>f.channel||['organic_demand_external','traffic_quality','investment_change'].includes(f.code));if(keep.length!==fl.length)note=`<p class="sub">Showing channel-related drivers. ${fl.length-keep.length} other (tracking, market or site) not shown.</p>`;fl=keep}
+  currentFlags=fl;
+  $('#cFlags').innerHTML=`<h2>Diagnosis <span class="tag cap">Recommend action</span></h2>${note}`+(fl.length?fl.map(flagCard).join(''):'<div class="empty">Nothing flagged. Performance is within the normal range of plan.</div>');
+}
+function narrText(s){
+  const n=s.narrative;const who=state.market==='ALL'?'All markets':NAMES[state.market];
+  return `Marketing performance review · ${who} · ${wkLabel(state.week)}\n\nWhat changed\n${n.what_changed}\n\nWhy\n${n.why.map(x=>'- '+x).join('\n')}\n\nCommercial implication\n${n.implication}\n\nActions\n`+(n.actions.length?n.actions.map(a=>'- ['+a.owner+'] '+a.action).join('\n'):'- None')+'\n';
+}
+function renderNar(s){
+  const n=s.narrative;
+  $('#cNar').innerHTML=`<h2>Weekly review narrative <span class="tag cap">Performance rhythm</span></h2>
+  <p class="sub">Written automatically from the numbers, in the order a review meeting follows.</p>
+  <h4>What changed</h4><p>${esc(n.what_changed)}</p>
+  <h4>Why it changed</h4><ul>${n.why.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
+  <h4>Commercial implication</h4><p>${esc(n.implication)}</p>
+  <h4>Actions</h4>${n.actions.length?`<ul>${n.actions.map(a=>`<li><b>${a.market?esc(a.market)+' · ':''}${esc(a.owner)}:</b> ${esc(a.action)}</li>`).join('')}</ul>`:'<p class="muted">None this week.</p>'}
+  <p style="margin-top:10px"><button class="btn small" id="copyNar">Copy as text for the review deck</button></p>`;
+}
+function renderBrief(s){
+  const h=s.headline,r=real(s.flags);const top=r.find(f=>f.code!=='tracking')||r[0];
+  const b1=`Revenue is <b>${eur(h.revenue)}</b>, <b>${pct(h.variance_pct)}</b> vs plan (${eur(h.revenue-h.plan_revenue,true)})${h.yoy_pct==null?'':' and '+pct(h.yoy_pct)+' vs last year'}. Marketing spend is ${pct(h.spend/h.revenue,1,false)} of revenue, gross margin ${pct(h.gross_margin/h.net_revenue,1,false)}.`;
+  const b2=top?`Main issue: <b>${esc((top.market?top.market+' · ':'')+top.title)}</b>, ${esc(impactText(top))}.`+(r.length>1?` ${r.length-1} further ${r.length===2?'issue':'issues'} flagged.`:''):'No material issue. Performance is within the normal range of plan.';
+  const b3=top?`Decision needed: <b>${esc((META[top.code]||{}).decision||'Review with the owner.')}</b>`:'Decision needed: none.';
+  $('#cBrief').innerHTML=`<h2>Leadership brief <span class="tag cap">Stakeholder view</span></h2><p class="sub">Three lines for a leadership update. Switch to Country team or Channel owner for the detail behind it.</p><ol class="brief"><li>${b1}</li><li>${b2}</li><li>${b3}</li></ol>`;
+}
+
+/* ---------- action log ---------- */
+const AKEY='mpc-actions-v1';
+const SAMPLE=[
+ {id:'s1',market:'FR',week:'2025-04-07',owner:'Analytics lead',text:'Fix the purchase tag and back-fill reporting from backend orders.',status:'Done',sample:true},
+ {id:'s2',market:'FR',week:'2025-02-03',owner:'Channel owner - Affiliate',text:'Pause sub-IDs with extreme bounce and claim invalid-traffic credit.',status:'Done',sample:true},
+ {id:'s3',market:'ES',week:'2025-09-01',owner:'Growth manager',text:'Confirm the paid social cut with finance and share marginal ROI.',status:'In progress',sample:true},
+ {id:'s4',market:'DE',week:'2025-09-15',owner:'Analytics lead',text:'Review consent banner impact and evaluate server-side tagging.',status:'Open',sample:true}];
+function loadActs(){try{const x=JSON.parse(localStorage.getItem(AKEY));if(Array.isArray(x))return x}catch(e){}return SAMPLE.map(a=>Object.assign({},a))}
+let acts=loadActs();
+function saveActs(){try{localStorage.setItem(AKEY,JSON.stringify(acts))}catch(e){}}
+function renderActs(){
+  const cnt=k=>acts.filter(a=>a.status===k).length;
+  const rows=acts.map(a=>`<tr data-id="${a.id}"><td><b>${a.market}</b><br><span class="muted">${esc(fmtS(a.week))}</span></td><td>${esc(a.text)}${a.sample?' <span class="tag cap">sample</span>':''}</td><td>${esc(a.owner)}</td><td>${esc(fmtS(addDays(a.week,14)))}</td>
+   <td><select data-st="${a.id}">${['Open','In progress','Done'].map(x=>`<option${x===a.status?' selected':''}>${x}</option>`).join('')}</select></td><td><button class="x" data-del="${a.id}" title="Remove">✕</button></td></tr>`).join('');
+  $('#cActions').innerHTML=`<h2>Action log: decisions that get followed up <span class="tag cap">Business rhythm</span></h2>
+  <p class="sub">Use “Add to action log” on a diagnosis. Status is kept in your browser, so next week's review starts with what happened to last week's actions. <b>${cnt('Open')}</b> open · <b>${cnt('In progress')}</b> in progress · <b>${cnt('Done')}</b> done.</p>
+  <div class="scroll"><table class="tbl alog"><thead><tr><th>Market / week</th><th>Action</th><th>Owner</th><th>Due</th><th>Status</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="6" class="empty">No actions yet.</td></tr>'}</tbody></table></div>
+  <p style="margin-top:8px"><button class="btn small" id="resetActs">Reset to sample actions</button></p>`;
+}
+
+/* ---------- answer key banner ---------- */
+function renderKey(){
+  const el=$('#keyBanner');if(!state.reveal){el.innerHTML='';return}
+  const w=state.week,end=addDays(w,6);
+  const evs=EV.events.filter(e=>e.start<=end&&e.end>=w&&(state.market==='ALL'||e.market===state.market));
+  const fl=real(sel().flags);
+  let h;
+  if(evs.length){h=evs.map(e=>{const got=fl.find(f=>e.expected.includes(f.code)&&(state.market==='ALL'?f.market===e.market:true));
+    return `<p><b>Answer key · ${e.id} · ${e.market}:</b> ${esc(e.description)}<br><b>Engine:</b> ${got?`✓ found “${esc(got.title)}” (confidence ${esc(got.confidence)})`:'✗ not flagged this week'}.<br><b>Expected action:</b> ${esc(e.correct_action)}</p>`}).join('')}
+  else h=`<p><b>Answer key:</b> no event was planted ${state.market==='ALL'?'in any market ':'in this market '}this week. ${fl.length?'The flag shown is a <b>false positive</b> caused by normal weekly noise (about 2.5% standard deviation).':'The engine correctly stayed quiet.'}</p>`;
+  el.innerHTML=`<div class="key">${h}</div>`;
+}
+
+/* ---------- main render ---------- */
+function render(){
+  document.body.dataset.view=state.view;
+  const s=sel();
+  renderTop(s);renderKey();
+  $('#cWf').innerHTML=waterfall(s);
+  $('#cTrend').innerHTML=trendChart(state.market,WEEKS.indexOf(state.week));
+  $('#cChan').innerHTML=channelTable(s);
+  $('#cHeat').innerHTML=heatmap();
+  const showNet=state.view==='lead'||state.market==='ALL';
+  $('#cNet').hidden=!showNet;$('#cNet').innerHTML=showNet?networkTable():'';
+  renderBrief(s);renderFlags(s);renderNar(s);renderActs();
+  $('#selMarket').value=state.market;$('#selWeek').value=state.week;$('#reveal').checked=state.reveal;
+  document.querySelectorAll('#views button').forEach(b=>b.classList.toggle('on',b.dataset.view===state.view));
+  document.querySelectorAll('#cases .chip').forEach(b=>b.classList.toggle('on',b.dataset.market===state.market&&b.dataset.week===state.week));
+  writeHash();
+}
+
+/* ---------- setup ---------- */
+function setup(){
+  $('#selMarket').innerHTML='<option value="ALL">All markets</option>'+MARKETS.map(m=>`<option value="${m}">${m} · ${NAMES[m]}</option>`).join('');
+  let opts='',yr='';WEEKS.forEach(w=>{const y=w.slice(0,4);if(y!==yr){if(yr)opts+='</optgroup>';opts+=`<optgroup label="${y}">`;yr=y}opts+=`<option value="${w}">${wkLabel(w)}</option>`});$('#selWeek').innerHTML=opts+'</optgroup>';
+  // case chips: one per planted event (neutral labels), plus two reference weeks
+  const chips=EV.events.map(e=>({m:e.market,w:e.first_hit||e.start,l:e.market+' · '+fmtS(e.first_hit||e.start)}));
+  const normal=WEEKS.find(w=>w>='2025-03-17'&&MARKETS.every(m=>!real(D.diagnoses[w][m].flags).length)&&Math.abs(D.diagnoses[w].DE.headline.variance_pct)<0.01);
+  let h='<span class="lbl">Try a case:</span>'+chips.map(c=>`<button class="chip" data-market="${c.m}" data-week="${c.w}">${c.l}</button>`).join('');
+  if(normal)h+=`<button class="chip" data-market="DE" data-week="${normal}" title="A normal week for comparison">DE · ${fmtS(normal)} (normal week)</button>`;
+  h+=`<button class="chip" data-market="DE" data-week="2025-11-24" title="A planned Black Friday promo week">DE · 24 Nov (planned promo)</button>`;
+  h+=`<button class="chip" data-market="ALL" data-week="2025-09-15">All markets · 15 Sep</button>`;
+  $('#cases').innerHTML=h;
+}
+const go=(m,w)=>{state.market=m;state.week=w;render();window.scrollTo({top:0,behavior:'smooth'})};
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button,tr,rect,select');if(!t)return;
+  if(t.matches('.chip')){go(t.dataset.market,t.dataset.week)}
+  else if(t.matches('#views button')){state.view=t.dataset.view;render()}
+  else if(t.matches('.hm button.c')){state.market=t.dataset.market;state.week=t.dataset.week;render()}
+  else if(t.matches('rect[data-week]')){state.week=t.dataset.week;render()}
+  else if(t.matches('tr.click')){state.market=t.dataset.market;state.view=state.view==='lead'?'country':state.view;render();window.scrollTo({top:0,behavior:'smooth'})}
+  else if(t.dataset&&t.dataset.log!==undefined){const f=currentFlags[+t.dataset.log];const mk=f.market||state.market;acts.unshift({id:'a'+Date.now(),market:mk,week:state.week,owner:f.owner,text:f.action.split('. ')[0].replace(/\.$/,'')+'.',status:'Open'});saveActs();renderActs();toast('Added to the action log')}
+  else if(t.dataset&&t.dataset.del){acts=acts.filter(a=>a.id!==t.dataset.del);saveActs();renderActs()}
+  else if(t.id==='resetActs'){acts=SAMPLE.map(a=>Object.assign({},a));saveActs();renderActs()}
+  else if(t.id==='copyNar'){const txt=narrText(sel());(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast('Copied')).catch(()=>{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('Copied')}catch(_){toast('Copy not available')}ta.remove()})}
+});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.id==='selMarket'){state.market=t.value;render()}
+  else if(t.id==='selWeek'){state.week=t.value;render()}
+  else if(t.id==='reveal'){state.reveal=t.checked;render()}
+  else if(t.dataset.st){const a=acts.find(x=>x.id===t.dataset.st);if(a){a.status=t.value;saveActs();renderActs()}}});
+const step=n=>{const i=WEEKS.indexOf(state.week)+n;if(i>=0&&i<WEEKS.length){state.week=WEEKS[i];render()}};
+$('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);
+document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea'))return;if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)});
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',1600)}
+window.addEventListener('hashchange',()=>{readHash();render()});
+setup();render();
+</script>
+</body>
+</html>
