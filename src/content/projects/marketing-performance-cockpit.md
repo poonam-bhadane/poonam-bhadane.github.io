@@ -1,6 +1,6 @@
 ---
-title: "Marketing Performance Cockpit: from \"revenue moved\" to \"here is why and what to do\""
-summary: "An interactive performance view across 5 markets and 7 channels. It compares results with plan, separates marketing execution from promotions, market conditions and tracking errors, and turns the diagnosis into a weekly narrative with owners and follow-ups."
+title: "Marketing Performance Cockpit: from \"Revenue Moved\" to \"Here is Why and What to do\""
+summary: "An Interactive Performance view across 5 Markets and 7 Channels. It compares Results with Plan, separates Marketing Execution from Promotions, Market Conditions and Tracking Errors, and turns the diagnosis into a Weekly Narrative with owners and follow-ups."
 status: prototype
 order: 0.5
 tags: ["Marketing analytics", "Performance diagnosis", "Variance analysis", "Python", "Stakeholder reporting"]
