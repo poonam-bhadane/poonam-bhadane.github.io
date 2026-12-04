@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marketing Performance Cockpit — about this project</title>
+<meta name="description" content="A working prototype of an integrated marketing performance view: variance vs plan, driver diagnosis, review narrative and action tracking. Synthetic data.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%232563eb'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <a class="btn" href="../../#projects">← Portfolio</a>
+  <h1>Marketing Performance Cockpit <small>about this project</small></h1>
+  <span class="spacer"></span>
+  <a class="btn primary" href="cockpit.html#FR/2025-04-07/country">Open the cockpit →</a>
+</header>
+
+<section class="hero">
+  <span class="tag warn">Prototype · 100% synthetic data · no real company or customer behind it</span>
+  <h1 style="margin-top:12px">See what changed. Work out why. Decide what to do.</h1>
+  <p class="lead">A working model of how I would own an integrated marketing performance view across markets and channels. It connects spend, traffic, conversion, revenue and customer outcomes, separates marketing execution from promotions, market conditions and tracking errors, and turns the result into a weekly narrative with owners and follow-ups.</p>
+  <div class="cta">
+    <a class="btn primary" href="cockpit.html#FR/2025-04-07/country">Start with a tracking case (FR, 7 Apr)</a>
+    <a class="btn" href="cockpit.html#FR/2025-02-03/channel">Channel owner view (FR, 3 Feb)</a>
+    <a class="btn" href="cockpit.html#ALL/2025-09-15/lead">Leadership view</a>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="v" id="s1">–</div><div class="k">planted performance events found and classified correctly</div></div>
+    <div class="stat"><div class="v" id="s2">–</div><div class="k">of normal market-weeks wrongly flagged</div></div>
+    <div class="stat"><div class="v" id="s3">–</div><div class="k">market-weeks analysed (5 markets × 104 weeks)</div></div>
+    <div class="stat"><div class="v" id="s4">–</div><div class="k">logged “events” correctly judged as having no effect</div></div>
+  </div>
+</section>
+
+<section class="sec">
+  <h2>The problem it answers</h2>
+  <p>Every week a country team reports a number that moved. The useful question is never “what is the number?”. It is: <b>is this real, what caused it, and what should we do?</b> A revenue drop can come from a broken tag, a promotion that pulled demand forward, a competitor discount, a budget cut, bad traffic, a stock-out, or the weather. Each needs a different response, and acting on the wrong one wastes budget.</p>
+  <div class="cols" style="margin-top:12px">
+    <div class="card"><h2>What a plain dashboard shows</h2><p class="muted">“France revenue is down 38% in analytics.” Leaders cut budget, the country team scrambles.</p></div>
+    <div class="card"><h2>What the cockpit shows</h2><p class="muted">“Backend revenue is −1.2% vs plan. Analytics sees 56% of orders instead of 90%, right after a checkout release. Fix the tag, change no budget.”</p></div>
+  </div>
+</section>
+
+<section class="sec">
+  <h2>How it works</h2>
+  <div class="pipe">
+    <div><b>1 · Synthetic data</b><span>A fictional online retailer, “Lumora Home”: 5 markets, 7 channels, 104 weeks. Revenue comes from a known model, with 9 realistic events planted in 2025.</span></div>
+    <div><b>2 · Backend is the truth</b><span>Analytics channel numbers are rescaled to backend orders, so tracking errors cannot distort the commercial view.</span></div>
+    <div><b>3 · Decompose and detect</b><span>The gap to plan is split into traffic, conversion and order value. Eight rule-based detectors then look for the usual causes.</span></div>
+    <div><b>4 · Narrative and actions</b><span>Each market-week gets a review narrative, owners, follow-up questions and a log that tracks what happens next.</span></div>
+  </div>
+  <div class="formula">revenue            = sessions × conversion rate × average order value
+traffic effect     = (sessions_actual − sessions_plan) × CVR_plan × AOV_plan
+conversion effect  = sessions_actual × (CVR_actual − CVR_plan) × AOV_plan
+AOV effect         = orders_actual × (AOV_actual − AOV_plan)
+→ the three effects add up exactly to (actual revenue − plan revenue), per channel and in total</div>
+  <p>The detectors use business thresholds, not fitted ones: for example, a paid budget more than 20% off plan, an analytics-to-backend order ratio more than 6% below its own 26-week history, or organic traffic more than 12% above plan. They were set before scoring and not tuned afterwards.</p>
+</section>
+
+<section class="sec">
+  <h2>What this does that a typical report does not</h2>
+  <div class="cols">
+    <div class="card"><h2>Separates data problems from business problems</h2><p>Two tracking incidents are planted: a one-off tag break in FR and a permanent consent-rate drop in DE. Both are caught by comparing analytics with backend orders, and neither triggers a budget action.</p></div>
+    <div class="card"><h2>Judges promotions fairly</h2><p>Planned promos are part of the plan, so a promo week is not a “win”. The dip in the two weeks after the DE spring promo is classed as pull-forward, with advice to judge promos over four weeks.</p></div>
+    <div class="card"><h2>Admits what it does not know</h2><p>A stock-out in ES is not named, because nothing in the data says “stock”. The cockpit reports low confidence, “conversion below plan, no known cause”, and lists the questions to ask merchandising.</p></div>
+    <div class="card"><h2>Ignores noise and decoys</h2><p>Small competitor promos, a cold snap, a strike and a macro dip are logged but had no measurable effect. The cockpit says so instead of citing them as causes.</p></div>
+  </div>
+</section>
+
+<section class="sec">
+  <h2>Does it work? Planted events vs what the cockpit found</h2>
+  <p>I planted nine events in the 2025 data and kept the answer key out of the analysis. The table is generated from the real scoring run. <a href="cockpit.html#FR/2025-04-07/country/key">Open any case with the answer key switched on</a> to see the engine's reasoning next to the truth.</p>
+  <div class="card scroll"><table class="tbl" id="evt"><thead><tr><th>ID</th><th>Market</th><th>What was planted</th><th>First flagged</th><th>Weeks caught</th><th>Result</th><th></th></tr></thead><tbody></tbody></table></div>
+  <p id="fpnote" class="muted"></p>
+</section>
+
+<section class="sec">
+  <h2>How it maps to the role</h2>
+  <div class="card scroll"><table class="tbl">
+    <thead><tr><th>What the role asks for</th><th>Where it shows up in the cockpit</th></tr></thead>
+    <tbody>
+    <tr><td><b>Integrated performance view</b> across markets and channels: investment, traffic, conversion, revenue, customer outcomes</td><td>KPI strip (revenue, spend ratio, margin, new customers), channel table, all-markets table, 52-week heatmap</td></tr>
+    <tr><td><b>Explain changes</b>: marketing execution vs promotions, organic demand, seasonality, market conditions, tracking issues</td><td>Plan-vs-actual waterfall, eight driver detectors, evidence and confidence on every finding, context log (holidays, competitors, weather, PR)</td></tr>
+    <tr><td><b>Recommendations</b>, follow-up questions and practical actions for country, growth and channel teams</td><td>“Do next” with an owner, follow-up questions, Country team and Channel owner views</td></tr>
+    <tr><td><b>Weekly and monthly narrative</b>: what changed, why, implication, actions</td><td>Auto-written review narrative with a one-click copy; Leadership view with a three-line brief and the decision needed</td></tr>
+    <tr><td><b>Track actions, owners and follow-ups</b></td><td>Action log with owner, due date and status, kept between visits</td></tr>
+    <tr><td><b>Feed measurement and planning</b>: forecasts, budgets, testing</td><td>Every finding lists a suggested test or analysis and what it means for forecast and budget; promo and weather weeks are marked as non-baseline</td></tr>
+    </tbody></table></div>
+</section>
+
+<section class="sec">
+  <h2>Honest limits</h2>
+  <ul>
+    <li>All data is generated. Real data would be messier: late-arriving conversions, partial attribution, currency effects, promotions overlapping across categories.</li>
+    <li>The plan is built from the same model as the actuals, so it is more accurate than a real forecast. Real variances would be noisier and need wider thresholds.</li>
+    <li>Channel revenue is whatever the analytics tag reports, rescaled to backend. There is no multi-touch attribution, incrementality or marketing-mix model.</li>
+    <li>The detectors are transparent rules. In practice I would add statistical control limits per market and learn thresholds from at least a year of history.</li>
+    <li>About 1% of normal market-weeks are wrongly flagged, because weekly revenue naturally moves about ±2.4%. A real team would accept some noise in exchange for not missing real problems.</li>
+  </ul>
+  <h2>What I would build next</h2>
+  <p>A measurement and planning module: a test designer (geo holdout, budget step) for the cases where the driver stays uncertain, and a budget scenario view that uses each channel's diminishing returns, so learning from tests flows into the next forecast.</p>
+</section>
+
+<div class="foot">
+  Built with plain HTML, CSS and JavaScript, plus a Python pipeline (generator, diagnosis engine, scoring). No server or build step: open the files in a browser.
+  Source in <code>generator/</code>, <code>analysis/</code> and <code>site/</code>. Fictional retailer, fictional people.
+</div>
+
+<script src="eval.js"></script>
+<script>
+const E=window.COCKPIT_EVAL;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmt=iso=>{const d=new Date(iso+'T00:00:00Z');return d.getUTCDate()+' '+MON[d.getUTCMonth()]};
+$('#s1').textContent=E.detected+' of '+E.total;
+$('#s2').textContent=(100*E.false_flag_cells/E.clean_cells).toFixed(1)+'%';
+$('#s3').textContent=E.market_weeks;
+$('#s4').textContent=E.decoys_recognised;
+const LAB={traffic_quality:'Low-quality affiliate traffic',data_tracking:'Tracking break',promo_hangover:'Promo pull-forward dip',market_competitor:'Competitor discount',external_weather:'Heatwave demand lift',investment:'Unplanned budget cut',operations_stock:'Stock-out',pr_organic:'PR coverage lift'};
+$('#evt tbody').innerHTML=E.events.map(e=>`<tr><td>${e.id}</td><td><b>${e.market}</b></td><td><b>${LAB[e.category]||e.category}</b><br><span class="muted">${esc(e.description)}</span></td><td>${e.first_hit?fmt(e.first_hit):'–'}</td><td class="n">${e.weeks_hit} of ${e.weeks_total}</td><td>${e.ok?'<span class="tag ok">Found</span>':'<span class="tag bad">Missed</span>'}${e.engine_confidence?'<br><span class="muted">confidence: '+esc(e.engine_confidence)+'</span>':''}</td><td><a href="cockpit.html#${e.market}/${e.first_hit||e.start}/country/key">Open case</a></td></tr>`).join('');
+$('#fpnote').textContent='Outside the planted events, '+E.false_flag_cells+' of '+E.clean_cells+' market-weeks were flagged without a real cause (about 2σ noise weeks). The DE consent-rate drop is flagged for '+(E.events.find(x=>x.id==='E07')||{}).weeks_hit+' of '+(E.events.find(x=>x.id==='E07')||{}).weeks_total+' weeks, then treated as the new normal once the 26-week baseline catches up.';
+</script>
+</body>
+</html>
