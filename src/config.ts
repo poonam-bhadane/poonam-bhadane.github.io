@@ -23,4 +23,8 @@ export const site = {
   cvFile: 'cv.pdf',
   // Your photo. Put a square-ish image in the /public folder with this file name.
   photoFile: 'photo.jpeg',
+
+  // Google Analytics 4 measurement ID, e.g. 'G-XXXXXXXXXX'.
+  // Leave '' to disable tracking.
+  gaMeasurementId: 'G-Z3F2Y9R9NF',
 };
